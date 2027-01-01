@@ -1,0 +1,15 @@
+OFFLINE CITY MAP DATA — ODbL 1.0
+
+The geographic database in this folder is derived from OpenStreetMap contributors' data, provided by the public Geofabrik Iran extract.
+Source file: https://download.geofabrik.de/asia/iran/iran-261229.osm.pbf
+Source replication timestamp: 2026-12-29T21:22:51Z (UTC)
+Copyright and attribution: © OpenStreetMap contributors. https://www.openstreetmap.org/copyright
+Database license: Open Data Commons Open Database License (ODbL) v1.0. https://opendatacommons.org/licenses/odbl/1-0/
+
+The local city-*.js files are the actual modified/extracted machine-readable database used to draw the maps. They contain clipped publicly mapped road and rail centerlines, water/park/landuse polygons, settlement labels and OSM way IDs, without OSM contributor personal metadata. Files can be copied or converted to GeoJSON under ODbL 1.0. The containing website's code and separate company directory are independent works/databases, not licensed as ODbL solely by this geographic database use.
+
+The extraction approximates a square city- or region-centered catchment, not an administrative boundary. Savojbolagh is county-level representative center, not a city center or complete county boundary. Shamsabad Industrial Estate is a supplemental 10 km surrounding extract centered on a verified commercial factory map point, not a municipality or administrative industrial-estate boundary. Data completeness and accuracy depend on OpenStreetMap coverage; no turn-by-turn navigation or street address accuracy is implied. Polygon and road geometry simplified at 0.000010–0.000025 degrees, encoded to 0.00001-degree coordinates. No fabricated street geometry, no remote tile requests, no private residences or personal data collected as map POIs.
+
+Format: each road array = [kind, osmWayId, name, flatDeltaCoordinates, optionalHoles]. First pair: absolute integer [lat*1e5, lon*1e5], following pairs: deltas. kind 0=major highway, 1=arterial, 2=local street, 3=path/track, 4=waterway, 5=rail, 6=water area, 7=green/park, 8=urban landuse. Polygon hole rings use same flatDeltaCoordinates format. Labels [kind, name, integerLat, integerLon]. Manifest gives city bounds and feature counts.
+
+Compression format: each local city script assigns Base64 of a gzip-compressed JSON object to window.ATLAS_CITYDATA[city-id]. Modern browsers unpack via DecompressionStream('gzip'); no fetch or network is needed for file:// operation. Dense-city detail chunks (-detail.js) use identical JSON format and hold local street/path geometry, loaded at zoom >=11.5. To convert a chunk to JSON in Python 3, read the text and run json.loads(gzip.decompress(base64.b64decode(json.loads(text.split(']=',1)[1].strip().rstrip(';'))))). The derived database is available in these same machine-readable JS chunks under ODbL 1.0.
