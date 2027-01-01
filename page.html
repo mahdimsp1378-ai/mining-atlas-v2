@@ -83,8 +83,22 @@
         height: auto;
       }
     </style>
+  <style>
+      header .marks { background:transparent; border-radius:0 }
+      header .marks img { filter:url(#brand-on-dark) }
+    </style>
   </head>
   <body>
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+      <defs>
+        <filter id="brand-on-dark" color-interpolation-filters="sRGB">
+          <feColorMatrix values="1.1 -.55 -.55 0 .98
+                                 -.55 1.1 -.55 0 .99
+                                 -.55 -.55 1.1 0 1
+                                 -.85 -.85 -.85 2.34 0"/>
+        </filter>
+      </defs>
+    </svg>
     <div id="intro">
       <div class="welcomeMark">
         <img src="./assets/centers.webp" alt="مرکز نوآوری معدن و صنایع معدنی" />
