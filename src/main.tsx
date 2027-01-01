@@ -134,6 +134,24 @@ function App({ data }: { data: Company[] }) {
     [basemap, setBase] = useState(true);
   const [dark, night] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    function closePanel(e: KeyboardEvent) {
+      if (e.key === "Escape" && !modal.current?.open) {
+        setTool("");
+        H(false);
+      }
+    }
+    const desktop = matchMedia("(min-width:821px)");
+    function resetSheet() {
+      if (desktop.matches) H(false);
+    }
+    desktop.addEventListener("change", resetSheet);
+    window.addEventListener("keydown", closePanel);
+    return () => {
+      desktop.removeEventListener("change", resetSheet);
+      window.removeEventListener("keydown", closePanel);
+    };
+  }, []);
   function open(c: Company | null) {
     B(c);
     modal.current?.showModal();
@@ -373,12 +391,13 @@ function App({ data }: { data: Company[] }) {
       </header>
       <main
         className={[
-          closed ? "collapsed" : "",
+          tool ? "has-drawer" : closed ? "collapsed" : "",
+          panel ? "has-sheet" : "",
           !motion ? "still" : "",
           view === 0 ? "map-view" : "",
         ].join(" ")}
       >
-        <aside aria-hidden={closed}>
+        <aside aria-hidden={closed || !!tool}>
           <div className="tools">
             <div className="line">
               <h2>کاوش شرکت‌ها</h2>
@@ -446,10 +465,13 @@ function App({ data }: { data: Company[] }) {
         </aside>
         <div className="rail">
           <button
-            title={closed ? "نمایش سایدبار" : "جمع کردن سایدبار"}
-            aria-expanded={!closed}
+            title={
+              closed || tool || panel ? "نمایش سایدبار" : "جمع کردن سایدبار"
+            }
+            aria-expanded={!closed && !tool && !panel}
             onClick={() => {
-              collapse(!closed);
+              collapse(tool || panel ? false : !closed);
+              H(false);
               setTool("");
             }}
           >
@@ -457,9 +479,10 @@ function App({ data }: { data: Company[] }) {
           </button>
           <button
             title="فیلتر شرکت‌ها"
-            className={filters && !closed ? "selected" : ""}
+            className={filters && !closed && !tool && !panel ? "selected" : ""}
             onClick={() => {
-              F(closed || !filters);
+              F(!!tool || panel || closed || !filters);
+              H(false);
               collapse(false);
               setTool("");
             }}
@@ -470,7 +493,7 @@ function App({ data }: { data: Company[] }) {
             title="تنظیمات نقشه"
             className={tool === "settings" ? "selected" : ""}
             onClick={() => {
-              V(0);
+              H(false);
               setTool(tool === "settings" ? "" : "settings");
             }}
           >
@@ -479,7 +502,10 @@ function App({ data }: { data: Company[] }) {
           <button
             title="ابزارها"
             className={tool === "tools" ? "selected" : ""}
-            onClick={() => setTool(tool === "tools" ? "" : "tools")}
+            onClick={() => {
+              H(false);
+              setTool(tool === "tools" ? "" : "tools");
+            }}
           >
             <BriefcaseBusiness />
           </button>
@@ -571,7 +597,7 @@ function App({ data }: { data: Company[] }) {
               motion,
             }}
           />
-          {closed && (
+          {closed && !tool && (
             <label className="collapsedSearch">
               <Search />
               <input
@@ -620,7 +646,13 @@ function App({ data }: { data: Company[] }) {
               </span>
             )}
           </div>
-          <button className="show" onClick={() => H(true)}>
+          <button
+            className="show"
+            onClick={() => {
+              setTool("");
+              H(true);
+            }}
+          >
             نتایج ({fmt(rows.length)})<ChevronLeft />
           </button>
         </div>
@@ -641,16 +673,16 @@ function App({ data }: { data: Company[] }) {
             </div>
           </div>
         )}
+        {panel && (
+          <div className="sheet">
+            <button onClick={() => H(false)}>
+              <ArrowRight />
+              بازگشت به نقشه
+            </button>
+            {results}
+          </div>
+        )}
       </main>
-      {panel && (
-        <div className="sheet">
-          <button onClick={() => H(false)}>
-            <ArrowRight />
-            بازگشت به نقشه
-          </button>
-          {results}
-        </div>
-      )}
       <dialog ref={modal}>
         <button title="بستن" onClick={() => modal.current?.close()}>
           <X />
@@ -731,4 +763,3 @@ async function boot() {
   }
 }
 boot();
-

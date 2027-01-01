@@ -1141,3 +1141,41 @@ aside > * {
     gap: 2px;
   }
 }
+/* Tools and the company list share one sidebar slot. */
+main.has-drawer > aside {
+  display: none;
+}
+main > .drawer {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 1;
+  grid-row: 1;
+  animation: none;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+main.has-drawer {
+  transition: none;
+}
+@media (max-width: 820px) {
+  main:is(.has-drawer, .has-sheet) > :is(aside, .stage, .directory, .analysis) {
+    display: none;
+  }
+  main > :is(.sheet, .drawer) {
+    position: static;
+    margin-right: 46px;
+    width: auto;
+    height: 100%;
+    flex: 1;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  main > .sheet .cards {
+    min-height: 0;
+  }
+  .dark main:is(.has-drawer, .has-sheet) {
+    background: #101f34;
+  }
+}
