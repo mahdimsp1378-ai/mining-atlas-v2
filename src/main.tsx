@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Mountain,
+  PanelRight,
+  Settings2,
+  BriefcaseBusiness,
   Map as MapIcon,
   ChartColumn,
   Building2,
@@ -22,6 +24,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import marks from "../assets/centers.webp";
 import { AtlasMap, fmt, local, mapped, type Company, type Place } from "./Map";
 import "@fontsource/vazirmatn/arabic-400.css";
 import "@fontsource/vazirmatn/arabic-700.css";
@@ -74,10 +77,11 @@ function Address({ p }: { p: Place }) {
   return (
     <article>
       <b>
-        {p.type} · {p.city || p.province}
+        {p.type} {p.city || p.province}
       </b>
       <p>{p.address || "نشانی ثبت نشده"}</p>
       <small>{p.precision}</small>
+      {p.source_date && <small>تاریخ منبع‌ {p.source_date}</small>}
       {p.address && (
         <button
           onClick={async () => {
@@ -94,7 +98,7 @@ function Address({ p }: { p: Place }) {
       )}
       {safe(p.source_url) && (
         <a href={p.source_url} target="_blank" rel="noreferrer">
-          منبع نشانی
+          {p.source_title || "منبع نشانی"}
         </a>
       )}
     </article>
@@ -124,6 +128,10 @@ function App({ data }: { data: Company[] }) {
       return [];
     }
   });
+  const [closed, collapse] = useState(false),
+    [tool, setTool] = useState(""),
+    [motion, animate] = useState(true),
+    [basemap, setBase] = useState(true);
   const [dark, night] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   function open(c: Company | null) {
@@ -192,14 +200,22 @@ function App({ data }: { data: Company[] }) {
                     "دارای مختصات": mapped(p),
                     محلی: local(p),
                     "مرکز شهر": mapped(p) && !local(p),
-                    "با نشانی مستند": !!p.address && safe(p.source_url),
-                    "بدون مختصات": !mapped(p),
+                    "با نشانی مستند":
+                      c.address_research !== "conflict" &&
+                      !!p.address &&
+                      safe(p.source_url),
+                    "بدون مختصات": !c.locations.some(mapped),
                   } as Record<string, boolean>
                 )[precision]),
           ),
         }))
         .filter(
-          (c) => c.locations.length || !(province || city || type || precision),
+          (c) =>
+            c.locations.length ||
+            (!(province || city || type) &&
+              (!precision ||
+                (precision === "بدون مختصات" &&
+                  !data.find((a) => a.id === c.id)?.locations.length))),
         ),
     [q, province, cat, city, type, status, relation, precision, only, saved],
   );
@@ -220,6 +236,7 @@ function App({ data }: { data: Company[] }) {
     } catch {}
   }
   function locate(c: Company) {
+    M(0);
     G({ ...c });
     V(0);
     H(false);
@@ -233,7 +250,11 @@ function App({ data }: { data: Company[] }) {
         </center>
       )}
       {rows.map((c, i) => (
-        <div className="card" key={c.id}>
+        <div
+          className="card"
+          key={c.id}
+          data-tone={Math.max(0, fields[1][2].indexOf(c.cats[0])) % 6}
+        >
           <button
             className="name"
             onClick={() => open(data.find((a) => a.id === c.id)!)}
@@ -301,7 +322,12 @@ function App({ data }: { data: Company[] }) {
     <>
       <header>
         <div className="brand">
-          <Mountain />
+          <div className="marks">
+            <img
+              src={marks}
+              alt="مرکز نوآوری معدن و صنایع معدنی و پارک علم و فناوری دانشگاه صنعتی امیرکبیر"
+            />
+          </div>
           <div>
             اطلس شرکت‌های معدنی<small>مرکز نوآوری معدن و صنایع معدنی</small>
           </div>
@@ -312,6 +338,7 @@ function App({ data }: { data: Company[] }) {
               key={i}
               className={view === i ? "on" : ""}
               onClick={() => {
+                setTool("");
                 V(i);
                 H(false);
               }}
@@ -344,8 +371,14 @@ function App({ data }: { data: Company[] }) {
           </button>
         </div>
       </header>
-      <main className={panel ? "expanded" : ""}>
-        <aside>
+      <main
+        className={[
+          closed ? "collapsed" : "",
+          !motion ? "still" : "",
+          view === 0 ? "map-view" : "",
+        ].join(" ")}
+      >
+        <aside aria-hidden={closed}>
           <div className="tools">
             <div className="line">
               <h2>کاوش شرکت‌ها</h2>
@@ -356,7 +389,7 @@ function App({ data }: { data: Company[] }) {
               <input
                 type="search"
                 value={q}
-                placeholder="جست‌وجوی شرکت، شهر یا فناوری"
+                placeholder="جست‌وجوی شرکت، نشانی یا فناوری"
                 onChange={(e) => Q(e.target.value)}
               />
             </label>
@@ -411,8 +444,145 @@ function App({ data }: { data: Company[] }) {
           </div>
           {view === 0 && results}
         </aside>
+        <div className="rail">
+          <button
+            title={closed ? "نمایش سایدبار" : "جمع کردن سایدبار"}
+            aria-expanded={!closed}
+            onClick={() => {
+              collapse(!closed);
+              setTool("");
+            }}
+          >
+            <PanelRight />
+          </button>
+          <button
+            title="فیلتر شرکت‌ها"
+            className={filters && !closed ? "selected" : ""}
+            onClick={() => {
+              F(closed || !filters);
+              collapse(false);
+              setTool("");
+            }}
+          >
+            <SlidersHorizontal />
+          </button>
+          <button
+            title="تنظیمات نقشه"
+            className={tool === "settings" ? "selected" : ""}
+            onClick={() => {
+              V(0);
+              setTool(tool === "settings" ? "" : "settings");
+            }}
+          >
+            <Settings2 />
+          </button>
+          <button
+            title="ابزارها"
+            className={tool === "tools" ? "selected" : ""}
+            onClick={() => setTool(tool === "tools" ? "" : "tools")}
+          >
+            <BriefcaseBusiness />
+          </button>
+          <button title="راهنما" onClick={() => open(null)}>
+            <Info />
+          </button>
+        </div>
+        {tool && (
+          <div className="drawer">
+            <div className="line">
+              <h3>
+                {tool === "settings" ? "تنظیمات نمایش نقشه" : "ابزارهای اطلس"}
+              </h3>
+              <button onClick={() => setTool("")} title="بستن پنل">
+                <X />
+              </button>
+            </div>
+            {tool === "settings" ? (
+              <>
+                {[
+                  ["نقشهٔ خیابانی آنلاین", basemap, setBase],
+                  ["معابر و محله‌ها", roads, D],
+                  ["انیمیشن نشانگرها", motion, animate],
+                  [
+                    "حالت شب",
+                    dark,
+                    (v: boolean) => {
+                      night(v);
+                      document.documentElement.classList.toggle("dark", v);
+                    },
+                  ],
+                ].map(([label, v, set]) => (
+                  <button
+                    key={String(label)}
+                    className="switch"
+                    role="switch"
+                    aria-checked={Boolean(v)}
+                    onClick={() => {
+                      (set as (x: boolean) => void)(!v);
+                    }}
+                  >
+                    {String(label)}
+                    <i />
+                  </button>
+                ))}
+                <p>
+                  با بزرگ‌نمایی، نام محله‌ها و خیابان‌ها نمایان می‌شود. اگر نقشهٔ
+                  آنلاین در دسترس نباشد، معابر ذخیره‌شده در مناطق تحت پوشش نمایش
+                  داده می‌شوند.
+                </p>
+              </>
+            ) : (
+              <>
+                <button onClick={() => exportRows(rows)}>
+                  <Download /> دریافت نتایج در CSV
+                </button>
+                <button
+                  onClick={() => {
+                    V(2);
+                    setTool("");
+                  }}
+                >
+                  <ChartColumn /> تحلیل و چاپ گزارش
+                </button>
+                <button
+                  onClick={() => {
+                    O(true);
+                    V(1);
+                    setTool("");
+                  }}
+                >
+                  <Bookmark /> شرکت‌های منتخب
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <div className="stage" hidden={view !== 0}>
-          <AtlasMap {...{ rows, mode, province, choose, open, focus, roads }} />
+          <AtlasMap
+            {...{
+              rows,
+              mode,
+              province,
+              choose,
+              open,
+              focus,
+              roads,
+              basemap,
+              motion,
+            }}
+          />
+          {closed && (
+            <label className="collapsedSearch">
+              <Search />
+              <input
+                type="search"
+                value={q}
+                placeholder="جست‌وجوی شرکت، مکان یا نشانی"
+                onChange={(e) => Q(e.target.value)}
+              />
+              <small>{fmt(rows.length)} شرکت</small>
+            </label>
+          )}
           <div className="modes">
             {["خوشه‌ای", "نقاط", "حرارتی", "استانی"].map((v, i) => (
               <button
@@ -439,8 +609,14 @@ function App({ data }: { data: Company[] }) {
               "تیره‌تر یعنی شرکت‌های بیشتر"
             ) : (
               <span>
-                ● دقیق　<span style={{ color: "#a35a16" }}>● تقریبی</span>　
-                <span style={{ color: "#52657a" }}>● مرکز شهر</span>
+                <i className="dot exact" /> دقیق　
+                <span style={{ color: "#ac5d00" }}>
+                  <i className="dot near" /> تقریبی
+                </span>
+                　
+                <span style={{ color: "#6950c8" }}>
+                  <i className="dot coarse" /> مرکز شهر
+                </span>
               </span>
             )}
           </div>
@@ -492,6 +668,21 @@ function App({ data }: { data: Company[] }) {
                 <ExternalLink /> وب‌سایت شرکت
               </a>
             )}
+            {typeof detail.address_research === "object" &&
+              detail.address_research?.note && (
+                <article>
+                  {detail.address_research.note}
+                  {safe(detail.address_research.url) && (
+                    <a
+                      href={detail.address_research.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      منبع فعالیت
+                    </a>
+                  )}
+                </article>
+              )}
             {detail.locations.map((p, i) => (
               <Address key={i} p={p} />
             ))}
@@ -530,10 +721,14 @@ async function boot() {
         intro.style.opacity = "0";
         setTimeout(() => intro.remove(), 420);
       },
-      Math.max(0, 1400 - performance.now()),
+      Math.max(
+        0,
+        3100 - (performance.now() - ((window as any).welcomedAt || 0)),
+      ),
     );
   } catch {
     intro.textContent = "داده‌ها دریافت نشدند. صفحه را دوباره بارگذاری کنید.";
   }
 }
 boot();
+

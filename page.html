@@ -40,22 +40,60 @@
           transform: scaleX(0.03);
         }
       }
+      #intro {
+        width: 100%;
+        padding: 22px;
+        text-align: center;
+        gap: 14px;
+        font-size: clamp(18px, 3vw, 30px);
+        background:
+          radial-gradient(ellipse at 50% 36%, #184e68, transparent 62%),
+          linear-gradient(130deg, #111e38, #072536);
+      }
+      #intro small {
+        font:
+          400 15px Vazirmatn,
+          Tahoma;
+        color: #a9d7dc;
+      }
+      #intro i {
+        background: linear-gradient(90deg, #9a83ff, #06dbbb, #ffb548);
+        animation-duration: 3s;
+        width: 230px;
+        margin-top: 20px;
+      }
+      .welcomeMark {
+        width: 174px;
+        height: 145px;
+        background: #f2f4f3;
+        position: relative;
+        overflow: hidden;
+        border-radius: 28px;
+        margin-bottom: 13px;
+        box-shadow:
+          0 0 0 8px #ffffff14,
+          0 15px 68px #00dfbc40;
+      }
+      .welcomeMark img {
+        position: absolute;
+        left: 0;
+        top: 6px;
+        max-width: none;
+        width: 433px;
+        height: auto;
+      }
     </style>
   </head>
   <body>
     <div id="intro">
-      <svg
-        width="90"
-        viewBox="0 0 80 80"
-        fill="none"
-        stroke="#efaa61"
-        stroke-width="4"
-        stroke-linejoin="round"
-      >
-        <path
-          d="M40 4 72 22V58L40 76 8 58V22Z M9 52L32 22 55 51M42 35 52 25 72 52M20 57H60M29 65H51"
-        /></svg
-      >اطلس شرکت‌های معدنی<i></i>
+      <div class="welcomeMark">
+        <img src="./assets/centers.webp" alt="مرکز نوآوری معدن و صنایع معدنی" />
+      </div>
+      <div>به اطلس شرکت‌های معدنی خوش آمدید</div>
+      <small>مرکز نوآوری معدن و صنایع معدنی</small><i></i>
+      <script>
+        window.welcomedAt = performance.now();
+      </script>
     </div>
     <div id="root"></div>
     <script src="./assets/leaflet.js"></script>

@@ -10,11 +10,14 @@ export type Place = {
   precision: string;
   precision_code: string;
   source_url: string;
+  source_date?: string;
+  source_title?: string;
   lat: number | null;
   lon: number | null;
 };
 export type Company = {
   id: number;
+  address_research?: string | { note: string; url: string };
   name: string;
   cats: string[];
   industry: string;
@@ -46,6 +49,8 @@ type Props = {
   open: (c: Company) => void;
   focus: Company | null;
   roads: boolean;
+  basemap: boolean;
+  motion: boolean;
 };
 export function AtlasMap({
   rows,
@@ -55,6 +60,8 @@ export function AtlasMap({
   open,
   focus,
   roads,
+  basemap,
+  motion,
 }: Props) {
   const el = useRef<HTMLDivElement>(null),
     map = useRef<any>(null),
@@ -65,7 +72,7 @@ export function AtlasMap({
       zoomControl: false,
       zoomSnap: 0.25,
       minZoom: 3,
-      maxZoom: 17,
+      maxZoom: 19,
       maxBounds: [
         [4, 15],
         [62, 96],
@@ -74,14 +81,14 @@ export function AtlasMap({
     }));
     m.attributionControl.setPrefix(false);
     m.attributionControl.addAttribution(
-      '<a href="https://www.openstreetmap.org/copyright">© OSM</a> · Geofabrik · geoBoundaries · Natural Earth · GeoNames',
+      '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Geofabrik · geoBoundaries · Natural Earth · GeoNames',
     );
     L.geoJSON(WORLD, {
       interactive: false,
       style: {
         weight: 1,
         color: "#c7d4d5",
-        fillColor: "#e1e8e5",
+        fillColor: "#d8eae3",
         fillOpacity: 1,
       },
     }).addTo(m);
@@ -89,11 +96,17 @@ export function AtlasMap({
       onEachFeature: (f: any, l: any) => {
         const p = fa[f.properties.shapeName] || f.properties.shapeName;
         l.titleFa = p;
-        l.on("click", () => choose(p));
+        l.on("click", () => {
+          if (m.getZoom() < 9) choose(p);
+        });
         l.on("mouseover", () => l.setStyle({ weight: 2, color: "#14776d" }));
         l.on("mouseout", () => l.setStyle({ weight: 1, color: "#95b1ae" }));
       },
     }).addTo(m);
+    m.createPane("streets").style.zIndex = "395";
+    L.control
+      .scale({ imperial: false, position: "bottomleft", maxWidth: 96 })
+      .addTo(m);
     fit(m);
     streets.current = installCityLayers?.(m);
     const observer = new ResizeObserver(() => m.invalidateSize());
@@ -105,8 +118,56 @@ export function AtlasMap({
     };
   }, []);
   useEffect(() => {
-    streets.current?.setEnabled(roads);
-  }, [roads]);
+    const m = map.current,
+      node = el.current!;
+    let online = false,
+      failed = false;
+    const visible = (on: boolean) => {
+      if (online === on) return;
+      online = on;
+      node.classList.toggle("streetview", on);
+      streets.current?.setEnabled(roads && !on && mode !== 3);
+    };
+    streets.current?.setEnabled(roads && mode !== 3);
+    if (!basemap || !roads || mode === 3) return;
+    const tiles = L.tileLayer(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        pane: "streets",
+        minZoom: 8,
+        maxZoom: 19,
+        keepBuffer: 1,
+        updateWhenIdle: true,
+        bounds: [
+          [24, 43],
+          [41, 65],
+        ],
+      },
+    );
+    const sync = () => {
+      if (m.getZoom() < 8) visible(false);
+    };
+    tiles.on("tileerror", () => {
+      failed = true;
+      visible(false);
+    });
+    tiles.on("load", () => {
+      if (
+        !failed &&
+        m.getZoom() >= 8 &&
+        node.querySelector(".leaflet-streets-pane img.leaflet-tile-loaded")
+      )
+        visible(true);
+    });
+    tiles.addTo(m);
+    m.on("zoomend", sync);
+    return () => {
+      tiles.off("load").off("tileerror");
+      tiles.remove();
+      m.off("zoomend", sync);
+      node.classList.remove("streetview");
+    };
+  }, [roads, basemap, mode]);
   useEffect(() => {
     const m = map.current;
     if (!province) fit(m);
@@ -120,7 +181,11 @@ export function AtlasMap({
     const pts = focus?.locations.filter(mapped);
     if (pts?.length) {
       const p = pts.find(local) || pts[0];
-      map.current.flyTo([p.lat, p.lon], local(p) ? 14 : 10, { duration: 0.7 });
+      map.current.flyTo([p.lat, p.lon], local(p) ? 16 : 11, {
+        duration: 0.8,
+        animate:
+          motion && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      });
     }
   }, [focus]);
   useEffect(() => {
@@ -150,8 +215,8 @@ export function AtlasMap({
                 Math.min(4, Math.floor(Math.log2(n)))
               ]
             : l.titleFa === province
-              ? "#d2ebe1"
-              : "#fbfaf3",
+              ? "#abebd6"
+              : "#fffbeb",
         fillOpacity: 1,
       });
       l.unbindTooltip();
@@ -214,24 +279,77 @@ export function AtlasMap({
       }
       const bins = new Map<string, typeof locations>();
       for (const item of locations) {
-        const { lat, lon } = item.p,
-          pt = m.project([lat, lon]),
-          key =
-            mode === 0 && m.getZoom() < 15
-              ? [Math.round(pt.x / 54), Math.round(pt.y / 54)].join(":")
-              : [lat, lon].join(":");
-        const arr = bins.get(key) || [];
-        arr.push(item);
-        bins.set(key, arr);
+        const key = [item.p.lat, item.p.lon].join(":");
+        const a = bins.get(key) || [];
+        a.push(item);
+        bins.set(key, a);
       }
-      for (const a of bins.values()) {
+      const groups = [...bins.values()];
+      const diameter = (n: number) =>
+        n > 1 ? Math.min(64, 37 + Math.sqrt(n) * 3) : 21;
+      if (mode === 0 && zoom < 15) {
+        // Merge overlapping circles in screen space, without moving any source coordinates.
+        const describe = (a: typeof locations) => ({
+          pt: m.project(
+            L.latLngBounds(a.map(({ p }) => [p.lat, p.lon])).getCenter(),
+          ),
+          r: diameter(new Set(a.map((i) => i.c.id)).size) / 2,
+        });
+        const markers = groups.map(describe);
+        while (markers.length > 1) {
+          let min = 1,
+            left = -1,
+            right = -1;
+          for (let i = 0; i < markers.length; i++)
+            for (let j = i + 1; j < markers.length; j++) {
+              const distance =
+                markers[i].pt.distanceTo(markers[j].pt) /
+                (markers[i].r + markers[j].r + 7);
+              if (distance < min) {
+                min = distance;
+                left = i;
+                right = j;
+              }
+            }
+          if (left === -1) break;
+          groups[left].push(...groups[right]);
+          groups.splice(right, 1);
+          markers.splice(right, 1);
+          markers[left] = describe(groups[left]);
+        }
+      }
+      for (const a of groups) {
         const center = L.latLngBounds(
           a.map(({ p }) => [p.lat, p.lon]),
         ).getCenter();
         const unique = [...new Map(a.map((i) => [i.c.id, i])).values()],
           n = unique.length,
           { p, c } = unique[0];
-        const size = n > 1 ? Math.min(60, 32 + Math.sqrt(n) * 3) : 24;
+        const size = diameter(n);
+        const best = unique.map(({ c }) => {
+          const ps = a
+            .filter((item) => item.c.id === c.id)
+            .map((item) => item.p);
+          return ps.some((x) => x.precision_code === "exact")
+            ? 0
+            : ps.some(local)
+              ? 1
+              : 2;
+        });
+        const exact = best.filter((x) => x === 0).length,
+          approx = best.filter((x) => x === 1).length;
+        const stop1 = (360 * exact) / n,
+          stop2 = (360 * (exact + approx)) / n;
+        const ring =
+          "conic-gradient(#00d6ad 0deg " +
+          stop1 +
+          "deg,#ffab36 " +
+          stop1 +
+          "deg " +
+          stop2 +
+          "deg,#9380ff " +
+          stop2 +
+          "deg 360deg)";
         const cls =
           n > 1
             ? "multi"
@@ -245,13 +363,27 @@ export function AtlasMap({
           icon: L.divIcon({
             className: "spot " + cls,
             iconSize: [size, size],
-            html: n > 1 ? fmt(n) : "<i></i>",
+            html:
+              n > 1
+                ? '<span class="rim" style="background:' +
+                  ring +
+                  '"><b>' +
+                  fmt(n) +
+                  "</b></span>"
+                : "<i></i>",
           }),
         }).addTo(group);
         const label = document.createElement("span");
         label.textContent =
           n > 1
-            ? fmt(n) + " شرکت"
+            ? fmt(n) +
+              " شرکت · " +
+              fmt(exact) +
+              " دقیق · " +
+              fmt(approx) +
+              " تقریبی · " +
+              fmt(n - exact - approx) +
+              " مرکز شهر"
             : c.name + " · " + (p.address || p.city) + " · " + p.precision;
         marker.bindTooltip(label, { direction: "top", offset: [0, -size / 2] });
         marker.on("click", () => {
