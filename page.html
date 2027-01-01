@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23d9964d' d='M0 36L15 4L23 15L28 9L40 36Z'/%3E%3C/svg%3E"
+    />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>اطلس شرکت‌های معدنی ایران</title>
+    <meta name="theme-color" content="#0d2634" />
+    <style>
+      body {
+        margin: 0;
+      }
+      #intro {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(circle at center, #164353, #081c2b);
+        z-index: 9999;
+        color: white;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 24px;
+        font:
+          700 26px Vazirmatn,
+          Tahoma;
+        transition: opacity 0.4s;
+      }
+      #intro i {
+        height: 3px;
+        background: #efaa61;
+        width: 160px;
+        animation: pulse 1.4s ease both;
+        transform-origin: right;
+      }
+      @keyframes pulse {
+        from {
+          transform: scaleX(0.03);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="intro">
+      <svg
+        width="90"
+        viewBox="0 0 80 80"
+        fill="none"
+        stroke="#efaa61"
+        stroke-width="4"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M40 4 72 22V58L40 76 8 58V22Z M9 52L32 22 55 51M42 35 52 25 72 52M20 57H60M29 65H51"
+        /></svg
+      >اطلس شرکت‌های معدنی<i></i>
+    </div>
+    <div id="root"></div>
+    <script src="./assets/leaflet.js"></script>
+    <script src="./assets/heat.js"></script>
+    <script src="./assets/world.js"></script>
+    <script src="./assets/provinces.js"></script>
+    <script src="./assets/citymaps/manifest.js"></script>
+    <script src="./assets/city-layer.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

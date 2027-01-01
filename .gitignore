@@ -1,0 +1,8 @@
+node_modules/
+release/
+*.sqlite3
+.env
+__pycache__/
+staticfiles/
+*.pyc
+public/
